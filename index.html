@@ -97,17 +97,18 @@
     width:100%;
     width:min(100%, max(240px, calc(100svh - 300px)));
     align-self:center;
-    background:var(--board);
+    background:transparent;
     border-radius:14px;
     padding:10px;
-    box-shadow:
-      0 0 0 2px #ffffff,
-      0 8px 24px rgba(30,155,214,.25),
-      inset 0 2px 0 rgba(255,255,255,.5);
     aspect-ratio:1/1;
     user-select:none;
     -webkit-user-select:none;
     touch-action:none;
+    perspective:1100px;
+    perspective-origin:50% 22%;
+    --board-tilt:24deg;
+    --tile-depth:clamp(12px,6cqw,24px);
+    margin-bottom:clamp(10px,3vh,28px);
   }
   .grid{
     position:absolute;inset:10px;
@@ -115,35 +116,102 @@
     grid-template-columns:repeat(4,1fr);
     grid-template-rows:repeat(4,1fr);
     gap:10px;
+    transform:rotateX(var(--board-tilt));
+    transform-style:preserve-3d;
+    transform-origin:50% 50%;
+  }
+  .grid::before{
+    content:"";
+    position:absolute;
+    inset:-10px;
+    background:linear-gradient(160deg,#cbeafd 0%,#9ecbe9 100%);
+    border-radius:14px;
+    box-shadow:
+      0 0 0 2px #ffffff,
+      0 18px 36px rgba(20,60,110,.32),
+      inset 0 2px 0 rgba(255,255,255,.55);
+    z-index:-1;
+    transform:translateZ(-1px);
   }
   .cell{
-    background:var(--cell);
+    background:linear-gradient(180deg,#d8edfb,#aed3ec);
     border-radius:8px;
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.7), inset 0 -2px 0 rgba(30,155,214,.15);
+    box-shadow:
+      inset 0 5px 8px rgba(20,60,110,.22),
+      inset 0 -2px 0 rgba(255,255,255,.55);
   }
-  .tiles{position:absolute;inset:10px;pointer-events:none}
+  .tiles{
+    position:absolute;
+    inset:10px;
+    pointer-events:none;
+    transform:rotateX(var(--board-tilt));
+    transform-style:preserve-3d;
+  }
   .tile{
     position:absolute;
     width:calc((100% - 30px)/4);
     height:calc((100% - 30px)/4);
+    transition:transform .18s ease, left .18s ease, top .18s ease;
+    will-change:transform,left,top;
+    transform-style:preserve-3d;
+  }
+  .tile .face{
+    position:absolute;
     border-radius:8px;
+    image-rendering:auto;
+  }
+  .tile .face-top{
+    inset:0;
+    transform:translateZ(var(--tile-depth));
     display:flex;
     flex-direction:column;
     align-items:center;
     justify-content:flex-end;
     overflow:hidden;
-    transition:transform .14s ease, left .14s ease, top .14s ease;
-    will-change:transform,left,top;
     background-size:96% auto;
     background-repeat:no-repeat;
     background-position:center 8%;
-    image-rendering:auto;
     box-shadow:
-      0 0 0 2px #ffffff,
+      0 0 0 2px rgba(255,255,255,.95),
       inset 0 2px 0 rgba(255,255,255,.7),
       inset 0 -3px 0 rgba(0,0,0,.12);
   }
-  .tile .nameplate{
+  .tile .face-bottom{
+    inset:0;
+    background:rgba(0,0,0,.18);
+    border-radius:8px;
+  }
+  .tile .face-front{
+    left:0;top:100%;
+    width:100%;height:var(--tile-depth);
+    transform-origin:top center;
+    transform:rotateX(90deg);
+    border-radius:0 0 6px 6px;
+    box-shadow:inset 0 -2px 0 rgba(0,0,0,.18);
+  }
+  .tile .face-back{
+    left:0;bottom:100%;
+    width:100%;height:var(--tile-depth);
+    transform-origin:bottom center;
+    transform:rotateX(-90deg);
+    border-radius:6px 6px 0 0;
+  }
+  .tile .face-left{
+    right:100%;top:0;
+    width:var(--tile-depth);height:100%;
+    transform-origin:right center;
+    transform:rotateY(-90deg);
+    border-radius:6px 0 0 6px;
+  }
+  .tile .face-right{
+    left:100%;top:0;
+    width:var(--tile-depth);height:100%;
+    transform-origin:left center;
+    transform:rotateY(90deg);
+    border-radius:0 6px 6px 0;
+    box-shadow:inset -2px 0 0 rgba(0,0,0,.12);
+  }
+  .tile .face-top .nameplate{
     width:100%;
     background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.85));
     padding:2px 0 3px;
@@ -152,7 +220,7 @@
     align-items:center;
     line-height:1;
   }
-  .tile .name{
+  .tile .face-top .name{
     font-size:11px;
     font-size:clamp(8px, 2.6cqw, 12px);
     font-weight:800;
@@ -161,7 +229,7 @@
     text-shadow:0 1px 0 rgba(255,255,255,.8);
     white-space:nowrap;
   }
-  .tile .val{
+  .tile .face-top .val{
     font-size:13px;
     font-size:clamp(9px, 2.9cqw, 14px);
     font-weight:900;
@@ -169,19 +237,18 @@
     text-shadow:0 1px 0 rgba(255,255,255,.8);
     margin-top:1px;
   }
-  .tile.tier-big .val{font-size:15px;font-size:clamp(10px, 3.2cqw, 16px);color:var(--accent)}
-  .tile.ghost{z-index:0;pointer-events:none}
-  .tile.spawn{animation:pop .18s ease}
-  .tile.merged{animation:bump .22s ease}
-  @keyframes pop{
-    0%{transform:scale(.2);opacity:0}
-    60%{transform:scale(1.08);opacity:1}
-    100%{transform:scale(1)}
+  .tile.tier-big .face-top .val{font-size:15px;font-size:clamp(10px, 3.2cqw, 16px);color:var(--accent)}
+  .tile.ghost{pointer-events:none;opacity:.92}
+  .tile.spawn{animation:pop3d .28s cubic-bezier(.2,.7,.3,1.2)}
+  .tile.merged{animation:bump3d .3s ease}
+  @keyframes pop3d{
+    0%  {transform:scale3d(.4,.4,.4) translateZ(120px) rotateX(40deg);opacity:0}
+    60% {transform:scale3d(1.1,1.1,1.1) translateZ(0) rotateX(0);opacity:1}
+    100%{transform:scale3d(1,1,1) translateZ(0)}
   }
-  @keyframes bump{
-    0%{transform:scale(1)}
-    40%{transform:scale(1.18)}
-    100%{transform:scale(1)}
+  @keyframes bump3d{
+    0%,100%{transform:scale3d(1,1,1) translateZ(0)}
+    40%    {transform:scale3d(1.18,1.18,1.18) translateZ(10px)}
   }
   .overlay{
     position:absolute;inset:10px;
@@ -770,17 +837,46 @@ function applyTilePos(el, tile) {
 function makeTileEl() {
   const el = document.createElement('div');
   el.className = 'tile';
-  el.innerHTML = '<div class="nameplate"><div class="name"></div><div class="val"></div></div>';
+  el.innerHTML =
+    '<div class="face face-top"><div class="nameplate"><div class="name"></div><div class="val"></div></div></div>' +
+    '<div class="face face-bottom"></div>' +
+    '<div class="face face-front"></div>' +
+    '<div class="face face-back"></div>' +
+    '<div class="face face-left"></div>' +
+    '<div class="face face-right"></div>';
   return el;
+}
+
+function shadeColor(hex, amt) {
+  const c = hex.replace('#','');
+  const full = c.length === 3 ? c.split('').map(x => x + x).join('') : c;
+  const num = parseInt(full, 16);
+  let r = (num >> 16) & 0xff, g = (num >> 8) & 0xff, b = num & 0xff;
+  const f = 1 - amt;
+  r = Math.max(0, Math.min(255, Math.round(r * f)));
+  g = Math.max(0, Math.min(255, Math.round(g * f)));
+  b = Math.max(0, Math.min(255, Math.round(b * f)));
+  return `rgb(${r},${g},${b})`;
 }
 
 function paintTile(el, tile) {
   const tier = TIER_BY_VAL.get(tile.val) || TIERS[TIERS.length - 1];
-  el.style.background = tier.bg;
-  el.style.backgroundImage = `url(${tier.url})`;
-  el.style.backgroundSize = '96% auto';
-  el.style.backgroundRepeat = 'no-repeat';
-  el.style.backgroundPosition = 'center 8%';
+  const top = el.querySelector('.face-top');
+  top.style.background = tier.bg;
+  top.style.backgroundImage = `url(${tier.url})`;
+  top.style.backgroundSize = '96% auto';
+  top.style.backgroundRepeat = 'no-repeat';
+  top.style.backgroundPosition = 'center 8%';
+
+  const lit  = shadeColor(tier.bg, 0.10);
+  const mid  = shadeColor(tier.bg, 0.24);
+  const dark = shadeColor(tier.bg, 0.40);
+  el.querySelector('.face-front').style.background = `linear-gradient(180deg,${lit},${mid})`;
+  el.querySelector('.face-back').style.background  = `linear-gradient(180deg,${mid},${dark})`;
+  el.querySelector('.face-left').style.background  = `linear-gradient(90deg,${mid},${lit})`;
+  el.querySelector('.face-right').style.background = `linear-gradient(90deg,${lit},${mid})`;
+  el.querySelector('.face-bottom').style.background = dark;
+
   el.querySelector('.name').textContent = tier.name;
   el.querySelector('.val').textContent = tile.val;
   el.classList.toggle('tier-big', tile.val >= 1024);
