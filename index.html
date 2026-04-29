@@ -238,7 +238,7 @@
     margin-top:1px;
   }
   .tile.tier-big .face-top .val{font-size:15px;font-size:clamp(10px, 3.2cqw, 16px);color:var(--accent)}
-  .tile.ghost{pointer-events:none;opacity:.92}
+  .tile.ghost{pointer-events:none}
   .tile.spawn{animation:pop3d .28s cubic-bezier(.2,.7,.3,1.2)}
   .tile.merged{animation:bump3d .3s ease}
   @keyframes pop3d{
@@ -535,7 +535,7 @@ function safeRemove(k) { try { localStorage.removeItem(k); } catch {} }
 /* ------------------- 游戏状态 ------------------- */
 const SIZE = 4;
 const HISTORY_LIMIT = 5;
-const ANIM_MS = 180; // > CSS transition 0.14s + 缓冲
+const ANIM_MS = 230; // > CSS transition 0.18s + 一帧合成 + 抖动缓冲
 
 let board = [];
 let nextTileId = 1;
