@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>2048 · 哆啦A梦</title>
+<title>2048 · 哆啦A梦 (3D)</title>
 <style>
   :root{
     --bg:#eaf6ff;
@@ -11,6 +11,9 @@
     --board:#bde4fb;
     --cell:#e3f2fd;
     --text:#163a5a;
+    --text-muted:#5d6d7e;
+    --text-faint:#9aaabb;
+    --text-hint:#7d92a8;
     --accent:#1e9bd6;
     --accent2:#ffd54f;
     --gold:#f57c00;
@@ -55,19 +58,37 @@
     font-weight:900;
   }
   .subtitle{font-size:12px;color:#7d92a8;letter-spacing:3px;margin-top:2px}
-  .scores{display:flex;gap:8px}
-  .score-box{
+  .scores{display:flex;gap:6px;align-items:center}
+  .score-box{text-align:center}
+  .score-primary{
     background:var(--panel);
     border:2px solid #bde4fb;
     border-radius:10px;
-    padding:6px 14px;
-    min-width:78px;
-    text-align:center;
+    padding:6px 18px;
+    min-width:88px;
     box-shadow:0 2px 0 #bde4fb;
   }
-  .score-box .label{font-size:10px;color:#7d92a8;letter-spacing:2px}
-  .score-box .val{font-size:20px;font-weight:800;color:var(--text)}
-  .controls{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .score-primary .label{font-size:10px;color:var(--text-hint);letter-spacing:2px;font-weight:600}
+  .score-primary .val{font-size:24px;font-weight:800;color:var(--text);line-height:1.1;font-variant-numeric:tabular-nums}
+  .score-secondary{padding:0 6px}
+  .score-secondary .label{font-size:9px;color:var(--text-faint);letter-spacing:2px;font-weight:500}
+  .score-secondary .val{font-size:16px;font-weight:600;color:var(--text-muted);line-height:1.2;font-variant-numeric:tabular-nums}
+  .controls{display:flex;justify-content:flex-start;align-items:center;gap:10px;flex-wrap:wrap}
+  .controls .hint{margin-left:auto}
+  .kbd-hint{
+    display:inline-block;margin-left:6px;padding:1px 6px;
+    font-size:10px;font-weight:700;color:var(--text);
+    background:rgba(22,58,90,.10);border-radius:4px;
+    font-family:"SF Mono",Consolas,Menlo,monospace;
+    vertical-align:1px;letter-spacing:0;
+  }
+  .btn:disabled .kbd-hint,.btn[disabled] .kbd-hint{opacity:.6}
+  #hint-mobile{display:none}
+  @media (max-width:480px){
+    #hint-desktop{display:none}
+    #hint-mobile{display:inline}
+    .kbd-hint{display:none}
+  }
   .btn{
     background:linear-gradient(180deg,#1e9bd6,#0277bd);
     color:#fff;border:none;padding:9px 18px;border-radius:10px;
@@ -90,193 +111,162 @@
   }
   .btn-ghost:active{box-shadow:0 2px 0 #bde4fb}
   .btn-ghost:disabled,.btn-ghost[disabled]{box-shadow:0 4px 0 #bde4fb}
-  .hint{font-size:12px;color:#7d92a8}
+  .hint{font-size:12px;color:var(--text-hint)}
   .board-wrap{
     position:relative;
-    container-type:inline-size;
     width:100%;
-    width:min(100%, max(240px, calc(100svh - 300px)));
+    width:min(100%, max(240px, calc(100svh - 320px)));
     align-self:center;
     background:transparent;
     border-radius:14px;
-    padding:10px;
     aspect-ratio:1/1;
     user-select:none;
     -webkit-user-select:none;
     touch-action:none;
-    perspective:900px;
-    perspective-origin:50% 18%;
-    --board-tilt:32deg;
-    --tile-depth:clamp(16px,8cqw,32px);
-    margin-bottom:clamp(20px,5vh,44px);
+    margin-bottom:clamp(12px,3vh,24px);
   }
-  .grid{
-    position:absolute;inset:10px;
-    display:grid;
-    grid-template-columns:repeat(4,1fr);
-    grid-template-rows:repeat(4,1fr);
-    gap:10px;
-    transform:rotateX(var(--board-tilt));
-    transform-style:preserve-3d;
-    transform-origin:50% 50%;
-  }
-  .grid::before{
-    content:"";
-    position:absolute;
-    inset:-10px;
-    background:linear-gradient(160deg,#cbeafd 0%,#9ecbe9 100%);
-    border-radius:14px;
-    box-shadow:
-      0 0 0 2px #ffffff,
-      0 18px 36px rgba(20,60,110,.32),
-      inset 0 2px 0 rgba(255,255,255,.55);
-    z-index:-1;
-    transform:translateZ(-1px);
-  }
-  .cell{
-    background:linear-gradient(180deg,#d8edfb,#aed3ec);
-    border-radius:8px;
-    box-shadow:
-      inset 0 5px 8px rgba(20,60,110,.22),
-      inset 0 -2px 0 rgba(255,255,255,.55);
-  }
-  .tiles{
-    position:absolute;
-    inset:10px;
-    pointer-events:none;
-    transform:rotateX(var(--board-tilt));
-    transform-style:preserve-3d;
-  }
-  .tile{
-    position:absolute;
-    width:calc((100% - 30px)/4);
-    height:calc((100% - 30px)/4);
-    transition:transform .18s ease, left .18s ease, top .18s ease;
-    will-change:transform,left,top;
-    transform-style:preserve-3d;
-  }
-  .tile .face{
-    position:absolute;
-    border-radius:8px;
-    image-rendering:auto;
-  }
-  .tile .face-top{
-    inset:0;
-    transform:translateZ(var(--tile-depth));
-    display:flex;
-    flex-direction:column;
-    align-items:center;
-    justify-content:flex-end;
-    overflow:hidden;
-    background-size:96% auto;
-    background-repeat:no-repeat;
-    background-position:center 8%;
-    box-shadow:
-      0 0 0 2px rgba(255,255,255,.95),
-      inset 0 2px 0 rgba(255,255,255,.7),
-      inset 0 -3px 0 rgba(0,0,0,.12);
-  }
-  .tile .face-bottom{
-    inset:0;
-    background:rgba(0,0,0,.18);
-    border-radius:8px;
-  }
-  .tile .face-front{
-    left:0;top:100%;
-    width:100%;height:var(--tile-depth);
-    transform-origin:top center;
-    transform:rotateX(90deg);
-    border-radius:0 0 6px 6px;
-    box-shadow:inset 0 -2px 0 rgba(0,0,0,.18);
-  }
-  .tile .face-back{
-    left:0;bottom:100%;
-    width:100%;height:var(--tile-depth);
-    transform-origin:bottom center;
-    transform:rotateX(-90deg);
-    border-radius:6px 6px 0 0;
-  }
-  .tile .face-left{
-    right:100%;top:0;
-    width:var(--tile-depth);height:100%;
-    transform-origin:right center;
-    transform:rotateY(-90deg);
-    border-radius:6px 0 0 6px;
-  }
-  .tile .face-right{
-    left:100%;top:0;
-    width:var(--tile-depth);height:100%;
-    transform-origin:left center;
-    transform:rotateY(90deg);
-    border-radius:0 6px 6px 0;
-    box-shadow:inset -2px 0 0 rgba(0,0,0,.12);
-  }
-  .tile .face-top .nameplate{
+  #board-canvas{
+    display:block;
     width:100%;
-    background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.85));
-    padding:2px 0 3px;
-    display:flex;
-    flex-direction:column;
-    align-items:center;
-    line-height:1;
+    height:100%;
+    border-radius:14px;
   }
-  .tile .face-top .name{
-    font-size:11px;
-    font-size:clamp(8px, 2.6cqw, 12px);
-    font-weight:800;
-    letter-spacing:1px;
+  .value-overlay{
+    position:absolute;inset:0;
+    pointer-events:none;
+    overflow:hidden;
+    border-radius:14px;
+  }
+  .tile-value{
+    position:absolute;left:0;top:0;
+    transform-origin:50% 50%;
+    pointer-events:none;
+    user-select:none;
+    text-align:center;
+    line-height:1;
+    will-change:transform,font-size;
+    font-variant-numeric:tabular-nums;
+    transition:opacity .12s linear;
+  }
+  .tile-value .n{
+    font-weight:700;
     color:var(--text);
-    text-shadow:0 1px 0 rgba(255,255,255,.8);
+    letter-spacing:1px;
+    text-shadow:
+      0 0 4px rgba(255,255,255,.95),
+      0 1px 0 rgba(255,255,255,1);
+    margin-bottom:4px;
     white-space:nowrap;
   }
-  .tile .face-top .val{
-    font-size:13px;
-    font-size:clamp(9px, 2.9cqw, 14px);
+  .tile-value .v{
     font-weight:900;
     color:var(--red);
-    text-shadow:0 1px 0 rgba(255,255,255,.8);
-    margin-top:1px;
+    text-shadow:
+      0 0 6px rgba(255,255,255,.95),
+      0 1px 0 rgba(255,255,255,1),
+      0 -1px 0 rgba(255,255,255,1),
+      1px 0 0 rgba(255,255,255,1),
+      -1px 0 0 rgba(255,255,255,1);
   }
-  .tile.tier-big .face-top .val{font-size:15px;font-size:clamp(10px, 3.2cqw, 16px);color:var(--accent)}
-  .tile.ghost{pointer-events:none}
-  .tile.spawn{animation:pop3d .28s cubic-bezier(.2,.7,.3,1.2)}
-  .tile.merged{animation:bump3d .3s ease}
-  @keyframes pop3d{
-    0%  {transform:scale3d(.4,.4,.4) translateZ(120px) rotateX(40deg);opacity:0}
-    60% {transform:scale3d(1.1,1.1,1.1) translateZ(0) rotateX(0);opacity:1}
-    100%{transform:scale3d(1,1,1) translateZ(0)}
+  .tile-value.tier-big .v{color:var(--accent)}
+  .board-loading{
+    position:absolute;inset:0;
+    display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:12px;
+    background:rgba(255,255,255,.55);
+    backdrop-filter:blur(2px);
+    color:var(--text-hint);font-size:12px;letter-spacing:2px;
+    pointer-events:none;
+    border-radius:14px;
   }
-  @keyframes bump3d{
-    0%,100%{transform:scale3d(1,1,1) translateZ(0)}
-    40%    {transform:scale3d(1.18,1.18,1.18) translateZ(10px)}
+  .board-loading.hide{display:none}
+  .board-loading-icon{
+    width:42px;height:42px;
+    background-position:center;background-size:contain;background-repeat:no-repeat;
+    animation:dorayaki-spin 1.4s linear infinite;
+  }
+  @keyframes dorayaki-spin{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion: reduce){
+    .board-loading-icon{animation:none}
+    .tile-value{transition:none}
+    .legend{transition:none}
   }
   .overlay{
-    position:absolute;inset:10px;
+    position:absolute;inset:0;
     display:none;
     align-items:center;justify-content:center;
-    flex-direction:column;
-    background:rgba(255,255,255,.92);
-    border-radius:8px;
-    backdrop-filter:blur(2px);
+    background:rgba(20,40,60,.32);
+    backdrop-filter:blur(1px);
+    border-radius:14px;
     z-index:10;
-    text-align:center;
-    padding:20px;
+    padding:16px;
   }
-  .overlay.show{display:flex}
+  .overlay.show{display:flex;animation:overlay-fade .25s ease-out}
+  @keyframes overlay-fade{from{opacity:0}to{opacity:1}}
+  .overlay-card{
+    background:#fff;
+    border-radius:16px;
+    padding:22px 28px;
+    max-width:340px;width:100%;
+    text-align:center;
+    box-shadow:0 16px 44px rgba(20,60,110,.42), 0 2px 0 #bde4fb;
+    animation:overlay-card-in .32s cubic-bezier(.2,.7,.3,1.2);
+  }
+  @keyframes overlay-card-in{
+    from{transform:translateY(16px) scale(.92);opacity:0}
+    to  {transform:translateY(0)    scale(1);   opacity:1}
+  }
   .overlay h2{
-    font-size:28px;
-    font-size:clamp(22px,6vw,32px);
+    font-size:clamp(22px,6vw,30px);
     letter-spacing:3px;
     background:linear-gradient(90deg,#1e9bd6,#e63946);
     -webkit-background-clip:text;background-clip:text;color:transparent;
-    margin-bottom:10px;
+    margin-bottom:8px;
   }
   .overlay p{
-    color:#5d6d7e;margin-bottom:18px;
-    font-size:14px;
+    color:var(--text-muted);margin-bottom:18px;
     font-size:clamp(12px,3vw,14px);
   }
   .overlay-btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  /* Merge flash：合并瞬间从 DOM 层 spawn 一团金色光晕 */
+  .merge-flash{
+    position:absolute;left:0;top:0;
+    width:140px;height:140px;
+    border-radius:50%;
+    background:radial-gradient(circle,
+      rgba(255,213,79,.95) 0%,
+      rgba(255,167,38,.7) 28%,
+      rgba(255,138,80,.35) 55%,
+      rgba(255,213,79,0) 75%);
+    pointer-events:none;
+    will-change:transform,opacity;
+    animation:merge-flash 480ms cubic-bezier(.2,.7,.3,1) forwards;
+  }
+  @keyframes merge-flash{
+    0%   {transform:translate(-50%,-50%) scale(.35);opacity:0}
+    18%  {transform:translate(-50%,-50%) scale(1.05);opacity:1}
+    100% {transform:translate(-50%,-50%) scale(2.0);opacity:0}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .merge-flash{animation:none;display:none}
+    .overlay.show,.overlay-card{animation:none}
+  }
+  .legend-wrap{display:flex;flex-direction:column;gap:8px}
+  .legend-toggle{
+    display:flex;align-items:center;justify-content:space-between;
+    width:100%;height:38px;padding:0 14px;
+    background:#f0f9ff;border:1px solid #bde4fb;border-radius:10px;
+    color:var(--text-muted);font-family:inherit;font-size:12px;
+    letter-spacing:1px;font-weight:600;cursor:pointer;
+    transition:background .15s ease;
+  }
+  .legend-toggle:hover{background:#e3f2fd}
+  .legend-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .legend-toggle-arrow{
+    display:inline-block;font-size:14px;color:var(--text-hint);
+    transition:transform .2s cubic-bezier(.4,.2,.2,1);
+  }
+  .legend-toggle[aria-expanded="false"] .legend-toggle-arrow{transform:rotate(-90deg)}
   .legend{
     background:var(--panel);
     border:2px solid #bde4fb;
@@ -285,6 +275,21 @@
     display:grid;
     grid-template-columns:repeat(auto-fill,minmax(54px,1fr));
     gap:clamp(4px,1vw,8px);
+    overflow:hidden;
+    transition:max-height .25s cubic-bezier(.4,.2,.2,1),
+               opacity .2s ease,
+               margin .2s ease,
+               padding .2s ease,
+               border-width .2s ease;
+    max-height:600px;
+    opacity:1;
+  }
+  .legend.collapsed{
+    max-height:0;
+    opacity:0;
+    padding-top:0;padding-bottom:0;
+    border-top-width:0;border-bottom-width:0;
+    margin:0;
   }
   .legend-item{
     display:flex;flex-direction:column;align-items:center;gap:4px;
@@ -300,13 +305,68 @@
   }
   .legend-item .nm{font-size:clamp(9px,2vw,10px);color:var(--text);letter-spacing:1px;white-space:nowrap}
   .legend-item .vl{font-size:clamp(10px,2.2vw,11px);color:var(--red);font-weight:800}
-  .footer{font-size:11px;color:#7d92a8;text-align:center;margin-top:6px}
-  @media (prefers-reduced-motion: reduce){
-    .tile{transition:none}
-    .tile.spawn,.tile.merged{animation:none}
-    .btn{transition:none}
+  .footer{font-size:11px;color:var(--text-hint);text-align:center;margin-top:6px}
+
+  /* ============== 桌面端：双栏布局，棋盘占主导 ============== */
+  @media (min-width: 900px){
+    body{
+      align-items:flex-start;
+      padding:clamp(16px,2vh,28px) clamp(24px,3vw,48px);
+    }
+    .game{
+      width:min(1180px, 100%);
+      display:grid;
+      grid-template-columns:minmax(360px, 1fr) 280px;
+      grid-template-rows:auto auto auto auto;
+      column-gap:32px;
+      row-gap:10px;
+      align-items:start;
+    }
+    /* 棋盘占左列、纵向跨满，自身按方形渲染 */
+    .board-wrap{
+      grid-column:1;grid-row:1 / -1;
+      align-self:start;justify-self:center;
+      width:min(100%, calc(100svh - 56px));
+      max-width:760px;
+      margin:0;
+    }
+    /* 右列按行堆叠 */
+    header     {grid-column:2;grid-row:1;flex-direction:column;align-items:stretch;gap:14px}
+    .controls  {grid-column:2;grid-row:2;justify-content:flex-start}
+    .legend-wrap{grid-column:2;grid-row:3;align-self:start;margin-top:6px}
+    .footer    {grid-column:2;grid-row:4;text-align:left;margin-top:6px}
+
+    h1{font-size:clamp(28px,2.4vw,38px)}
+    .scores{flex-direction:row;gap:10px;align-items:stretch;justify-content:flex-start}
+    .score-primary{flex:1 1 0;min-width:0}
+    .score-secondary{
+      display:flex;flex-direction:column;justify-content:center;text-align:center;
+      padding:6px 14px;background:var(--panel);
+      border:2px solid #cbeafd;border-radius:10px;min-width:84px;
+      box-shadow:0 2px 0 #d8edfb;
+    }
+    .score-secondary .label{font-size:10px;color:var(--text-hint)}
+    .score-secondary .val{font-size:18px;color:var(--text)}
+    .controls .hint{margin-left:0;width:100%;margin-top:4px}
+    .legend{grid-template-columns:repeat(auto-fill,minmax(72px,1fr))}
+    .legend-item .av{width:clamp(40px,3vw,52px)}
+    .legend-item .nm{font-size:11px}
+    .legend-item .vl{font-size:12px}
+  }
+  /* 超宽屏：板子上限再放宽，右栏适度放宽承载更大 legend */
+  @media (min-width: 1400px){
+    .game{grid-template-columns:minmax(360px, 1fr) 320px;column-gap:48px}
+    .board-wrap{max-width:860px}
   }
 </style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
 </head>
 <body>
 <div class="game">
@@ -316,35 +376,51 @@
       <div class="subtitle">DORAEMON · MERGE</div>
     </div>
     <div class="scores">
-      <div class="score-box"><div class="label">SCORE</div><div class="val" id="score">0</div></div>
-      <div class="score-box"><div class="label">BEST</div><div class="val" id="best">0</div></div>
+      <div class="score-box score-primary"><div class="label">SCORE</div><div class="val" id="score">0</div></div>
+      <div class="score-box score-secondary"><div class="label">BEST</div><div class="val" id="best">0</div></div>
     </div>
   </header>
   <div class="controls">
     <button class="btn" id="new-game">新一局</button>
-    <button class="btn btn-ghost" id="undo" type="button" disabled>悔棋</button>
-    <span class="hint">方向键 / WASD / 滑动屏幕</span>
+    <button class="btn btn-ghost" id="undo" type="button" disabled>悔棋<kbd class="kbd-hint">Z</kbd></button>
+    <span class="hint" id="hint-desktop">方向键 / WASD 移动</span>
+    <span class="hint" id="hint-mobile">滑动操作</span>
   </div>
-  <div class="board-wrap">
-    <div class="grid" id="grid"></div>
-    <div class="tiles" id="tiles"></div>
+  <div class="board-wrap" role="application" aria-label="2048 棋盘">
+    <canvas id="board-canvas" tabindex="-1"></canvas>
+    <div class="value-overlay" id="value-overlay" aria-hidden="true"></div>
+    <div class="board-loading" id="board-loading">
+      <div class="board-loading-icon" id="board-loading-icon"></div>
+      <div>正在召唤哆啦A梦…</div>
+    </div>
     <div class="overlay" id="overlay">
-      <h2 id="overlay-title">通关！</h2>
-      <p id="overlay-text">你召唤出了最终BOSS</p>
-      <div class="overlay-btns">
-        <button class="btn btn-ghost" id="overlay-continue" type="button" hidden>继续玩</button>
-        <button class="btn" id="overlay-btn" type="button">再来一局</button>
+      <div class="overlay-card">
+        <h2 id="overlay-title">通关！</h2>
+        <p id="overlay-text">你召唤出了最终BOSS</p>
+        <div class="overlay-btns">
+          <button class="btn btn-ghost" id="overlay-continue" type="button" hidden>继续玩</button>
+          <button class="btn" id="overlay-btn" type="button">再来一局</button>
+        </div>
       </div>
     </div>
   </div>
-  <div class="legend" id="legend"></div>
+  <div class="legend-wrap">
+    <button class="legend-toggle" id="legend-toggle" type="button"
+            aria-expanded="true" aria-controls="legend">
+      <span>查看角色图鉴 (11)</span>
+      <span class="legend-toggle-arrow" aria-hidden="true">▾</span>
+    </button>
+    <div class="legend" id="legend"></div>
+  </div>
   <div class="footer">↑↓←→ 合并道具与角色，从铜锣烧到哆啦A梦</div>
 </div>
 
-<script>
-/* ------------------- SVG 矢量角色 ------------------- */
-/* 11 个角色 SVG（viewBox 100x100，透明背景，扁平卡通风） */
+<script type="module">
+import * as THREE from 'three';
 
+/* ============================================================
+   1. 角色 SVG（11 个，viewBox 100x100，扁平卡通风）
+   ============================================================ */
 const SVG = {};
 
 SVG.dorayaki = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
@@ -497,45 +573,123 @@ SVG.doraemonFly = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"
   <circle cx="74" cy="76" r="3.5" fill="#fff" stroke="#01579b" stroke-width="1.2"/>
 </svg>`;
 
-/* 11 个等级 — 浅色配色 */
+/* ============================================================
+   2. 等级配置（11 个）
+   ============================================================ */
 const TIERS = [
-  { val: 2,    name: '铜锣烧',   bg: '#fff3e0', svg: SVG.dorayaki },
-  { val: 4,    name: '竹蜻蜓',   bg: '#e8f5e9', svg: SVG.copter },
-  { val: 8,    name: '任意门',   bg: '#fce4ec', svg: SVG.door },
-  { val: 16,   name: '时光机',   bg: '#fff9c4', svg: SVG.timeMachine },
-  { val: 32,   name: '小夫',     bg: '#ffe0b2', svg: SVG.suneo },
-  { val: 64,   name: '胖虎',     bg: '#fff59d', svg: SVG.gian },
-  { val: 128,  name: '静香',     bg: '#f8bbd0', svg: SVG.shizuka },
-  { val: 256,  name: '大雄',     bg: '#ffecb3', svg: SVG.nobita },
-  { val: 512,  name: '哆啦美',   bg: '#fff176', svg: SVG.dorami },
-  { val: 1024, name: '哆啦A梦',  bg: '#b3e5fc', svg: SVG.doraemon },
-  { val: 2048, name: '飞天小叮当',bg: '#4fc3f7', svg: SVG.doraemonFly },
+  { val: 2,    name: '铜锣烧',     bg: '#fff3e0', svg: SVG.dorayaki },
+  { val: 4,    name: '竹蜻蜓',     bg: '#e8f5e9', svg: SVG.copter },
+  { val: 8,    name: '任意门',     bg: '#fce4ec', svg: SVG.door },
+  { val: 16,   name: '时光机',     bg: '#fff9c4', svg: SVG.timeMachine },
+  { val: 32,   name: '小夫',       bg: '#ffe0b2', svg: SVG.suneo },
+  { val: 64,   name: '胖虎',       bg: '#fff59d', svg: SVG.gian },
+  { val: 128,  name: '静香',       bg: '#f8bbd0', svg: SVG.shizuka },
+  { val: 256,  name: '大雄',       bg: '#ffecb3', svg: SVG.nobita },
+  { val: 512,  name: '哆啦美',     bg: '#fff176', svg: SVG.dorami },
+  { val: 1024, name: '哆啦A梦',    bg: '#b3e5fc', svg: SVG.doraemon },
+  { val: 2048, name: '飞天小叮当', bg: '#4fc3f7', svg: SVG.doraemonFly },
 ];
 
-/* SVG → data URL（不必 encode 复杂字符，只 escape 必须的） */
+const TIER_BY_VAL = new Map();
+TIERS.forEach((t, i) => { t.tier = i; TIER_BY_VAL.set(t.val, t); });
+
+/* legend 用：SVG → data URL（与原版保持一致） */
 function svgToDataUrl(svg) {
   const compact = svg.replace(/\s+/g, ' ').replace(/>\s</g, '><');
   return 'data:image/svg+xml;utf8,' + encodeURIComponent(compact);
 }
+TIERS.forEach(t => { t.url = svgToDataUrl(t.svg); });
 
-const TIER_BY_VAL = new Map();
-TIERS.forEach((t, i) => {
-  t.url = svgToDataUrl(t.svg);
-  t.tier = i;
-  TIER_BY_VAL.set(t.val, t);
-});
+/* ============================================================
+   3. 颜色工具
+   ============================================================ */
+function shadeRgb(hex, amt) {
+  const c = hex.replace('#', '');
+  const full = c.length === 3 ? c.split('').map(x => x + x).join('') : c;
+  const num = parseInt(full, 16);
+  const f = 1 - amt;
+  const r = Math.max(0, Math.min(255, Math.round(((num >> 16) & 0xff) * f)));
+  const g = Math.max(0, Math.min(255, Math.round(((num >> 8) & 0xff) * f)));
+  const b = Math.max(0, Math.min(255, Math.round((num & 0xff) * f)));
+  return { r, g, b };
+}
+/** Three.js 颜色：amt 正数→更深，负数→更亮 */
+function tierColor(hex, amt) {
+  const { r, g, b } = shadeRgb(hex, amt);
+  return new THREE.Color(r / 255, g / 255, b / 255);
+}
 
-/* ------------------- 安全存储 ------------------- */
+/* ============================================================
+   4. SVG → CanvasTexture（用于 tile 顶面）
+   ============================================================ */
+const TEX_SIZE = 256;
+function makeTierTexture(tier) {
+  return new Promise((resolve, reject) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = TEX_SIZE;
+    canvas.height = TEX_SIZE;
+    const ctx = canvas.getContext('2d');
+
+    // 背景填色（不画白边，让 mesh 几何边线自己当描边，避免"假边"）
+    ctx.fillStyle = tier.bg;
+    ctx.fillRect(0, 0, TEX_SIZE, TEX_SIZE);
+
+    const blob = new Blob([tier.svg], { type: 'image/svg+xml' });
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      // 贴图只画角色（名字 + 数值由 DOM 叠层负责，永远清晰）
+      const drawSize = TEX_SIZE * 0.82;
+      const d = (TEX_SIZE - drawSize) / 2;
+      ctx.drawImage(img, d, d, drawSize, drawSize);
+
+      URL.revokeObjectURL(url);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+      resolve(tex);
+    };
+    img.onerror = (e) => {
+      URL.revokeObjectURL(url);
+      reject(e);
+    };
+    img.src = url;
+  });
+}
+
+function makeTierMaterials(tier) {
+  const top = new THREE.MeshStandardMaterial({
+    map: tier.texture, roughness: 0.55, metalness: 0.05,
+  });
+  const sideLight = new THREE.MeshStandardMaterial({
+    color: tierColor(tier.bg, 0.18), roughness: 0.7, metalness: 0.05,
+  });
+  const sideMid = new THREE.MeshStandardMaterial({
+    color: tierColor(tier.bg, 0.32), roughness: 0.78, metalness: 0.05,
+  });
+  const sideDark = new THREE.MeshStandardMaterial({
+    color: tierColor(tier.bg, 0.48), roughness: 0.82, metalness: 0.05,
+  });
+  // BoxGeometry 面顺序：[+X, -X, +Y, -Y, +Z, -Z]
+  return [sideMid, sideMid, top, sideDark, sideLight, sideMid];
+}
+
+/* ============================================================
+   5. 安全存储
+   ============================================================ */
 const BEST_KEY = 'best-2048-doraemon';
-const STATE_KEY = 'state-2048-doraemon';
+const STATE_KEY = 'state-2048-doraemon-3d';
 function safeGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
 function safeSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
-function safeRemove(k) { try { localStorage.removeItem(k); } catch {} }
 
-/* ------------------- 游戏状态 ------------------- */
+/* ============================================================
+   6. 游戏状态与逻辑（与 2D 版一致）
+   ============================================================ */
 const SIZE = 4;
 const HISTORY_LIMIT = 5;
-const ANIM_MS = 230; // > CSS transition 0.18s + 一帧合成 + 抖动缓冲
+const ANIM_MS = 230;
 
 let board = [];
 let nextTileId = 1;
@@ -545,16 +699,14 @@ let won = false;
 let over = false;
 let justWon = false;
 let history = [];
-let pendingGhosts = []; // 正在 transition 到合并位置的源 tile
+let pendingGhosts = [];
 
 function emptyBoard() {
   return Array.from({ length: SIZE }, () => Array.from({ length: SIZE }, () => null));
 }
-
 function newTile(r, c, val) {
   return { id: nextTileId++, r, c, val, merged: false, spawn: true };
 }
-
 function spawnRandom() {
   const empties = [];
   for (let r = 0; r < SIZE; r++)
@@ -567,18 +719,15 @@ function spawnRandom() {
   return true;
 }
 
-/* ------------------- 快照（撤销 + 持久化 共用） ------------------- */
 function snapshot() {
   return {
     board: board.map(row => row.map(t => t ? { id: t.id, r: t.r, c: t.c, val: t.val } : null)),
     score, won, nextTileId,
   };
 }
-
 function applySnapshot(s) {
   board = s.board.map(row => row.map(t => t ? {
-    id: t.id, r: t.r, c: t.c, val: t.val,
-    merged: false, spawn: false,
+    id: t.id, r: t.r, c: t.c, val: t.val, merged: false, spawn: false,
   } : null));
   score = s.score | 0;
   won = !!s.won;
@@ -586,12 +735,10 @@ function applySnapshot(s) {
   over = false;
   justWon = false;
 }
-
 function pushHistory(s) {
   history.push(s);
   if (history.length > HISTORY_LIMIT) history.shift();
 }
-
 function isValidState(s) {
   if (!s || !Array.isArray(s.board) || s.board.length !== SIZE) return false;
   for (const row of s.board) {
@@ -605,27 +752,20 @@ function isValidState(s) {
   return typeof s.score === 'number' && typeof s.nextTileId === 'number';
 }
 
-/* ------------------- 持久化 ------------------- */
 function saveState() {
   safeSet(STATE_KEY, JSON.stringify({ ...snapshot(), history }));
 }
-
 function loadState() {
   const raw = safeGet(STATE_KEY);
   if (!raw) return null;
   try { return JSON.parse(raw); } catch { return null; }
 }
 
-/* ------------------- ghost 清理 ------------------- */
 function cleanupGhosts() {
-  for (const g of pendingGhosts) {
-    const el = tileEls.get(g.id);
-    if (el) { el.remove(); tileEls.delete(g.id); }
-  }
+  for (const g of pendingGhosts) removeTileMesh(g.id);
   pendingGhosts = [];
 }
 
-/* ------------------- 重置 ------------------- */
 function reset() {
   cleanupGhosts();
   board = emptyBoard();
@@ -642,10 +782,9 @@ function reset() {
   updateButtons();
 }
 
-/* ------------------- 移动 ------------------- */
 function move(dir) {
   if (over) return;
-  cleanupGhosts(); // 上一回合 ghost 立刻清掉
+  cleanupGhosts();
 
   const snap = snapshot();
 
@@ -654,22 +793,22 @@ function move(dir) {
       if (board[r][c]) { board[r][c].merged = false; board[r][c].spawn = false; }
 
   const lines = [];
-  if (dir === 0) {
+  if (dir === 0) { // left
     for (let r = 0; r < SIZE; r++) {
       const line = []; for (let c = 0; c < SIZE; c++) line.push([r, c]);
       lines.push(line);
     }
-  } else if (dir === 2) {
+  } else if (dir === 2) { // right
     for (let r = 0; r < SIZE; r++) {
       const line = []; for (let c = SIZE - 1; c >= 0; c--) line.push([r, c]);
       lines.push(line);
     }
-  } else if (dir === 1) {
+  } else if (dir === 1) { // up
     for (let c = 0; c < SIZE; c++) {
       const line = []; for (let r = 0; r < SIZE; r++) line.push([r, c]);
       lines.push(line);
     }
-  } else {
+  } else { // down
     for (let c = 0; c < SIZE; c++) {
       const line = []; for (let r = SIZE - 1; r >= 0; r--) line.push([r, c]);
       lines.push(line);
@@ -712,7 +851,6 @@ function move(dir) {
         board[r][c] = null;
       }
     }
-    // merger 现在 r,c 已确定，源 tile 标记为目标合并位置
     for (const { merger, sources } of lineMergers) {
       for (const src of sources) {
         src.targetR = merger.r;
@@ -724,18 +862,16 @@ function move(dir) {
 
   if (moved) {
     pushHistory(snap);
-    pendingGhosts = newGhosts.slice(); // 独立引用，避免下方 splice 干扰本批迭代
+    pendingGhosts = newGhosts.slice();
     spawnRandom();
     render();
     saveState();
 
     setTimeout(() => {
-      // 只清自己这一批（防止被 cleanupGhosts 清过两次）
       for (const g of newGhosts) {
         const idx = pendingGhosts.indexOf(g);
         if (idx === -1) continue;
-        const el = tileEls.get(g.id);
-        if (el) { el.remove(); tileEls.delete(g.id); }
+        removeTileMesh(g.id);
         pendingGhosts.splice(idx, 1);
       }
     }, ANIM_MS);
@@ -770,7 +906,6 @@ function isGameOver() {
   return true;
 }
 
-/* ------------------- 撤销 ------------------- */
 function undo() {
   if (!history.length) return;
   cleanupGhosts();
@@ -782,9 +917,9 @@ function undo() {
   updateButtons();
 }
 
-/* ------------------- DOM ------------------- */
-const $grid = document.getElementById('grid');
-const $tiles = document.getElementById('tiles');
+/* ============================================================
+   7. DOM 引用 + 图例 + Overlay
+   ============================================================ */
 const $score = document.getElementById('score');
 const $best = document.getElementById('best');
 const $overlay = document.getElementById('overlay');
@@ -795,15 +930,11 @@ const $overlayContinue = document.getElementById('overlay-continue');
 const $legend = document.getElementById('legend');
 const $undo = document.getElementById('undo');
 const $boardWrap = document.querySelector('.board-wrap');
-
-function buildGrid() {
-  $grid.innerHTML = '';
-  for (let i = 0; i < SIZE * SIZE; i++) {
-    const cell = document.createElement('div');
-    cell.className = 'cell';
-    $grid.appendChild(cell);
-  }
-}
+const $canvas = document.getElementById('board-canvas');
+const $loading = document.getElementById('board-loading');
+const $loadingIcon = document.getElementById('board-loading-icon');
+const $valueOverlay = document.getElementById('value-overlay');
+const $legendToggle = document.getElementById('legend-toggle');
 
 function buildLegend() {
   $legend.innerHTML = '';
@@ -827,118 +958,6 @@ function buildLegend() {
   });
 }
 
-const tileEls = new Map();
-
-function applyTilePos(el, tile) {
-  el.style.left = `calc((100% - 30px) / 4 * ${tile.c} + ${tile.c * 10}px)`;
-  el.style.top = `calc((100% - 30px) / 4 * ${tile.r} + ${tile.r * 10}px)`;
-}
-
-function makeTileEl() {
-  const el = document.createElement('div');
-  el.className = 'tile';
-  el.innerHTML =
-    '<div class="face face-top"><div class="nameplate"><div class="name"></div><div class="val"></div></div></div>' +
-    '<div class="face face-bottom"></div>' +
-    '<div class="face face-front"></div>' +
-    '<div class="face face-back"></div>' +
-    '<div class="face face-left"></div>' +
-    '<div class="face face-right"></div>';
-  return el;
-}
-
-function shadeColor(hex, amt) {
-  const c = hex.replace('#','');
-  const full = c.length === 3 ? c.split('').map(x => x + x).join('') : c;
-  const num = parseInt(full, 16);
-  let r = (num >> 16) & 0xff, g = (num >> 8) & 0xff, b = num & 0xff;
-  const f = 1 - amt;
-  r = Math.max(0, Math.min(255, Math.round(r * f)));
-  g = Math.max(0, Math.min(255, Math.round(g * f)));
-  b = Math.max(0, Math.min(255, Math.round(b * f)));
-  return `rgb(${r},${g},${b})`;
-}
-
-function paintTile(el, tile) {
-  const tier = TIER_BY_VAL.get(tile.val) || TIERS[TIERS.length - 1];
-  const top = el.querySelector('.face-top');
-  top.style.background = tier.bg;
-  top.style.backgroundImage = `url(${tier.url})`;
-  top.style.backgroundSize = '96% auto';
-  top.style.backgroundRepeat = 'no-repeat';
-  top.style.backgroundPosition = 'center 8%';
-
-  const lit  = shadeColor(tier.bg, 0.10);
-  const mid  = shadeColor(tier.bg, 0.24);
-  const dark = shadeColor(tier.bg, 0.40);
-  el.querySelector('.face-front').style.background = `linear-gradient(180deg,${lit},${mid})`;
-  el.querySelector('.face-back').style.background  = `linear-gradient(180deg,${mid},${dark})`;
-  el.querySelector('.face-left').style.background  = `linear-gradient(90deg,${mid},${lit})`;
-  el.querySelector('.face-right').style.background = `linear-gradient(90deg,${lit},${mid})`;
-  el.querySelector('.face-bottom').style.background = dark;
-
-  el.querySelector('.name').textContent = tier.name;
-  el.querySelector('.val').textContent = tile.val;
-  el.classList.toggle('tier-big', tile.val >= 1024);
-}
-
-function render() {
-  $score.textContent = score;
-  if (score > best) {
-    best = score;
-    safeSet(BEST_KEY, String(best));
-  }
-  $best.textContent = best;
-
-  const presentIds = new Set();
-
-  for (let r = 0; r < SIZE; r++) {
-    for (let c = 0; c < SIZE; c++) {
-      const t = board[r][c];
-      if (!t) continue;
-      presentIds.add(t.id);
-      let el = tileEls.get(t.id);
-      if (!el) {
-        el = makeTileEl();
-        $tiles.appendChild(el);
-        tileEls.set(t.id, el);
-      }
-      paintTile(el, t);
-      applyTilePos(el, t);
-      el.classList.remove('ghost', 'spawn', 'merged');
-      if (t.spawn) requestAnimationFrame(() => el.classList.add('spawn'));
-      if (t.merged) requestAnimationFrame(() => el.classList.add('merged'));
-    }
-  }
-
-  for (const g of pendingGhosts) {
-    presentIds.add(g.id);
-    let el = tileEls.get(g.id);
-    if (!el) {
-      el = makeTileEl();
-      $tiles.appendChild(el);
-      tileEls.set(g.id, el);
-      paintTile(el, g);
-    }
-    el.classList.add('ghost');
-    el.classList.remove('spawn', 'merged');
-    g.r = g.targetR;
-    g.c = g.targetC;
-    applyTilePos(el, g);
-  }
-
-  for (const [id, el] of tileEls) {
-    if (!presentIds.has(id)) {
-      el.remove();
-      tileEls.delete(id);
-    }
-  }
-}
-
-function updateButtons() {
-  $undo.disabled = history.length === 0;
-}
-
 function showOverlay(title, text, opts = {}) {
   $overlayTitle.textContent = title;
   $overlayText.textContent = text;
@@ -946,18 +965,383 @@ function showOverlay(title, text, opts = {}) {
   $overlay.classList.add('show');
 }
 function hideOverlay() { $overlay.classList.remove('show'); }
+function updateButtons() { $undo.disabled = history.length === 0; }
 
-/* ------------------- 输入 ------------------- */
+/* ---------- legend 折叠（首次自动展开 3s 后收起） ---------- */
+const LEGEND_KEY = 'legend-collapsed-2048-doraemon-3d';
+let legendCollapsed = false;
+function setLegendCollapsed(collapsed, persist) {
+  legendCollapsed = !!collapsed;
+  $legend.classList.toggle('collapsed', legendCollapsed);
+  $legendToggle.setAttribute('aria-expanded', legendCollapsed ? 'false' : 'true');
+  if (persist) safeSet(LEGEND_KEY, legendCollapsed ? '1' : '0');
+}
+$legendToggle.addEventListener('click', () => setLegendCollapsed(!legendCollapsed, true));
+
+/* ============================================================
+   8. Three.js 场景
+   ============================================================ */
+const CELL = 1.0;          // 每格 1 单位
+const TILE_SIZE = 0.92;    // tile 边长（留缝）
+const TILE_HEIGHT = 0.45;  // tile 厚度
+const TILE_Y_REST = TILE_HEIGHT / 2; // tile 中心 y（板面 y=0）
+
+const scene = new THREE.Scene();
+scene.background = null; // 透明，露出 CSS 背景
+
+/* 静态相机：高一点、近一点的俯视，减少后排 tile 的透视压缩 */
+const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
+camera.position.set(0, 7.0, 4.4);
+camera.lookAt(0, 0, 0);
+
+const renderer = new THREE.WebGLRenderer({
+  canvas: $canvas, antialias: true, alpha: true,
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+/* 灯光：环境 + 半球 + 一盏带阴影的方向光 */
+scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+scene.add(new THREE.HemisphereLight(0xeaf6ff, 0xbde4fb, 0.35));
+
+const sun = new THREE.DirectionalLight(0xffffff, 0.95);
+sun.position.set(4.5, 9, 5.5);
+sun.target.position.set(0, 0, 0);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -4;
+sun.shadow.camera.right = 4;
+sun.shadow.camera.top = 4;
+sun.shadow.camera.bottom = -4;
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 20;
+sun.shadow.bias = -0.0008;
+sun.shadow.normalBias = 0.02;
+scene.add(sun);
+scene.add(sun.target);
+
+/* 棋盘底盘 */
+const BOARD_OUTER = SIZE * CELL + 0.5; // 4 + margin
+const boardBaseGeo = new THREE.BoxGeometry(BOARD_OUTER, 0.36, BOARD_OUTER);
+const boardBaseMat = new THREE.MeshStandardMaterial({
+  color: new THREE.Color('#9ecbe9'), roughness: 0.85, metalness: 0.05,
+});
+const boardBase = new THREE.Mesh(boardBaseGeo, boardBaseMat);
+boardBase.position.y = -0.18; // top at y=0
+boardBase.receiveShadow = true;
+scene.add(boardBase);
+
+/* 棋盘上沿（亮一圈，做卡通描边感） */
+const rimGeo = new THREE.BoxGeometry(BOARD_OUTER + 0.02, 0.04, BOARD_OUTER + 0.02);
+const rimMat = new THREE.MeshStandardMaterial({
+  color: new THREE.Color('#ffffff'), roughness: 0.4, metalness: 0.1,
+});
+const rim = new THREE.Mesh(rimGeo, rimMat);
+rim.position.y = 0.001;
+scene.add(rim);
+
+/* 16 个凹陷格子（贴在板面上） */
+const wellMat = new THREE.MeshStandardMaterial({
+  color: new THREE.Color('#aed3ec'), roughness: 0.85, metalness: 0.02,
+});
+const wellGeo = new THREE.BoxGeometry(TILE_SIZE + 0.02, 0.06, TILE_SIZE + 0.02);
+for (let r = 0; r < SIZE; r++) {
+  for (let c = 0; c < SIZE; c++) {
+    const m = new THREE.Mesh(wellGeo, wellMat);
+    m.position.set(c - (SIZE - 1) / 2, 0.022, r - (SIZE - 1) / 2);
+    m.receiveShadow = true;
+    scene.add(m);
+  }
+}
+
+/* 不再使用 OrbitControls：玩家不需要在玩 2048 时旋转相机，
+   留着它只会让 cursor 暗示"可拖动"而带来失望。 */
+
+/* 共享几何体（每个 tile 的 6 面材质来自其 tier） */
+const tileGeo = new THREE.BoxGeometry(TILE_SIZE, TILE_HEIGHT, TILE_SIZE);
+
+/* tile mesh 索引：id -> entry */
+const tileMeshes = new Map();
+
+function tileWorldXZ(r, c) {
+  // r 越大→屏幕越靠近相机（+Z 方向）；c 越大→右侧（+X 方向）
+  return { x: c - (SIZE - 1) / 2, z: r - (SIZE - 1) / 2 };
+}
+
+function makeTileMesh(tier) {
+  const mesh = new THREE.Mesh(tileGeo, tier.materials);
+  mesh.castShadow = true;
+  mesh.receiveShadow = false;
+  return mesh;
+}
+
+function removeTileMesh(id) {
+  const entry = tileMeshes.get(id);
+  if (!entry) return;
+  scene.remove(entry.mesh);
+  tileMeshes.delete(id);
+  removeValueDiv(id);
+}
+
+/* ---------- DOM 数值叠层（保证任何视角下数值清晰） ---------- */
+const valueDivs = new Map(); // id -> { div, nameEl, valEl }
+
+function ensureValueDiv(id, tier) {
+  let d = valueDivs.get(id);
+  if (!d) {
+    const div = document.createElement('div');
+    div.className = 'tile-value' + (tier.val >= 1024 ? ' tier-big' : '');
+    const n = document.createElement('div');
+    n.className = 'n';
+    n.textContent = tier.name;
+    const v = document.createElement('div');
+    v.className = 'v';
+    v.textContent = String(tier.val);
+    div.appendChild(n);
+    div.appendChild(v);
+    div.style.opacity = '0'; // 等第一帧 sync 后再显
+    $valueOverlay.appendChild(div);
+    d = { div, nameEl: n, valEl: v };
+    valueDivs.set(id, d);
+  }
+  return d;
+}
+
+function removeValueDiv(id) {
+  const d = valueDivs.get(id);
+  if (!d) return;
+  d.div.remove();
+  valueDivs.delete(id);
+}
+
+const _v3a = new THREE.Vector3();
+const _v3b = new THREE.Vector3();
+function projectToScreen(vec3, w, h) {
+  const v = vec3.clone().project(camera);
+  return { x: v.x * w * 0.5 + w * 0.5, y: -v.y * h * 0.5 + h * 0.5 };
+}
+
+function spawnMergeFlash(worldX, worldZ) {
+  if (reduceMotion) return;
+  const w = renderer.domElement.clientWidth;
+  const h = renderer.domElement.clientHeight;
+  if (!w || !h) return;
+  _v3a.set(worldX, TILE_HEIGHT, worldZ);
+  const p = projectToScreen(_v3a, w, h);
+  const el = document.createElement('div');
+  el.className = 'merge-flash';
+  el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
+  el.style.left = '0';
+  el.style.top = '0';
+  // 用 transform 顶到坐标，CSS animation 内部再加 translate(-50%,-50%) 居中
+  el.style.transformOrigin = '0 0';
+  // 直接定位：left/top 设为投影坐标，去掉 transform 让 CSS keyframe 接管
+  el.style.transform = '';
+  el.style.left = p.x.toFixed(1) + 'px';
+  el.style.top = p.y.toFixed(1) + 'px';
+  $valueOverlay.appendChild(el);
+  el.addEventListener('animationend', () => el.remove(), { once: true });
+  // 兜底：380ms 后强制清理
+  setTimeout(() => { if (el.parentNode) el.remove(); }, 500);
+}
+
+function syncValueOverlay() {
+  const w = renderer.domElement.clientWidth;
+  const h = renderer.domElement.clientHeight;
+  if (!w || !h) return;
+  for (const [id, d] of valueDivs) {
+    const entry = tileMeshes.get(id);
+    if (!entry || entry.isGhost) {
+      d.div.style.opacity = '0';
+      continue;
+    }
+    const px = entry.mesh.position.x;
+    const pz = entry.mesh.position.z;
+    _v3a.set(px, TILE_HEIGHT, pz);
+    _v3b.set(px + TILE_SIZE / 2, TILE_HEIGHT, pz);
+    const a = projectToScreen(_v3a, w, h);
+    const b = projectToScreen(_v3b, w, h);
+    const halfWidthPx = Math.abs(b.x - a.x);
+    const fontPx = Math.max(13, Math.min(38, halfWidthPx * 0.55));
+    const s = entry.mesh.scale.x;
+    d.div.style.transform =
+      `translate3d(${a.x.toFixed(1)}px, ${a.y.toFixed(1)}px, 0) ` +
+      `translate(-50%, -50%) scale(${s.toFixed(3)})`;
+    d.valEl.style.fontSize = fontPx.toFixed(1) + 'px';
+    d.nameEl.style.fontSize = (fontPx * 0.42).toFixed(1) + 'px';
+    d.div.style.opacity = '1';
+  }
+}
+
+/* ============================================================
+   9. 渲染桥接：把游戏状态同步到 Three.js
+   ============================================================ */
+function ensureMeshFor(t, atR, atC) {
+  let entry = tileMeshes.get(t.id);
+  if (!entry) {
+    const tier = TIER_BY_VAL.get(t.val);
+    if (!tier || !tier.materials) return null; // 贴图未就绪，按理不会发生
+    const mesh = makeTileMesh(tier);
+    const pos = tileWorldXZ(atR, atC);
+    mesh.position.set(pos.x, TILE_Y_REST, pos.z);
+    mesh.scale.setScalar(1);
+    scene.add(mesh);
+    entry = {
+      mesh,
+      anim: { spawnT: -1, mergeT: -1 },
+      isGhost: false,
+      tierVal: t.val,
+    };
+    tileMeshes.set(t.id, entry);
+  }
+  return entry;
+}
+
+function render() {
+  // 分数
+  $score.textContent = score;
+  if (score > best) {
+    best = score;
+    safeSet(BEST_KEY, String(best));
+  }
+  $best.textContent = best;
+
+  const seen = new Set();
+
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const t = board[r][c];
+      if (!t) continue;
+      seen.add(t.id);
+
+      const entry = ensureMeshFor(t, r, c);
+      if (!entry) continue;
+
+      ensureValueDiv(t.id, TIER_BY_VAL.get(t.val));
+
+      const target = tileWorldXZ(r, c);
+      entry.targetX = target.x;
+      entry.targetZ = target.z;
+      entry.isGhost = false;
+
+      if (t.spawn && entry.anim.spawnT < 0) {
+        entry.anim.spawnT = 0;
+        entry.mesh.scale.setScalar(0.4);
+        entry.mesh.position.x = target.x;
+        entry.mesh.position.z = target.z;
+      }
+      if (t.merged && entry.anim.mergeT < 0) {
+        entry.anim.mergeT = 0;
+        spawnMergeFlash(target.x, target.z);
+      }
+    }
+  }
+
+  // 处理 ghost：源 tile 已不在 board 中，要让它平滑滑到合并目标后销毁
+  for (const g of pendingGhosts) {
+    seen.add(g.id);
+    const entry = ensureMeshFor(g, g.r, g.c);
+    if (!entry) continue;
+    const target = tileWorldXZ(g.targetR, g.targetC);
+    entry.targetX = target.x;
+    entry.targetZ = target.z;
+    entry.isGhost = true;
+  }
+
+  // 清理孤儿 mesh
+  for (const id of [...tileMeshes.keys()]) {
+    if (!seen.has(id)) removeTileMesh(id);
+  }
+}
+
+/* ============================================================
+   10. 动画循环（lerp 移动 + spawn/merge 缩放）
+   ============================================================ */
+const SPAWN_DUR = 0.28;
+const MERGE_DUR = 0.30;
+const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function easeOutBack(t) {
+  const c = 1.70158;
+  return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
+}
+
+let lastTime = performance.now();
+function tick() {
+  requestAnimationFrame(tick);
+  const now = performance.now();
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  // 位置 lerp（指数趋近）
+  const k = reduceMotion ? 1 : 1 - Math.pow(0.001, dt); // 1s 内逼近 99.9%
+  for (const entry of tileMeshes.values()) {
+    if (entry.targetX !== undefined) {
+      entry.mesh.position.x += (entry.targetX - entry.mesh.position.x) * k;
+      entry.mesh.position.z += (entry.targetZ - entry.mesh.position.z) * k;
+      // ghost 滑过去时稍微抬高一点，制造层叠感
+      const targetY = entry.isGhost ? TILE_Y_REST + 0.05 : TILE_Y_REST;
+      entry.mesh.position.y += (targetY - entry.mesh.position.y) * k;
+    }
+
+    // 生成动画：缩放 + 从空中掉落
+    if (entry.anim.spawnT >= 0) {
+      entry.anim.spawnT += dt;
+      const tt = Math.min(1, entry.anim.spawnT / SPAWN_DUR);
+      const e = reduceMotion ? 1 : easeOutBack(tt);
+      entry.mesh.scale.setScalar(0.4 + (1 - 0.4) * e);
+      if (!reduceMotion) {
+        // 从 y+0.7 掉到静止 y，配合 easeOutBack 落地有微弹
+        entry.mesh.position.y = TILE_Y_REST + 0.7 * (1 - e);
+      }
+      if (tt >= 1) {
+        entry.anim.spawnT = -1;
+        entry.mesh.scale.setScalar(1);
+        entry.mesh.position.y = TILE_Y_REST;
+      }
+    }
+
+    // 合并动画（不与 spawn 冲突）
+    if (entry.anim.mergeT >= 0 && entry.anim.spawnT < 0) {
+      entry.anim.mergeT += dt;
+      const tt = Math.min(1, entry.anim.mergeT / MERGE_DUR);
+      const bump = reduceMotion ? 0 : Math.sin(tt * Math.PI) * 0.18;
+      entry.mesh.scale.setScalar(1 + bump);
+      if (tt >= 1) {
+        entry.anim.mergeT = -1;
+        entry.mesh.scale.setScalar(1);
+      }
+    }
+  }
+
+  syncValueOverlay();
+  renderer.render(scene, camera);
+}
+
+/* ============================================================
+   11. 自适应大小
+   ============================================================ */
+function resize() {
+  const rect = $boardWrap.getBoundingClientRect();
+  const size = Math.max(160, Math.min(rect.width, rect.height));
+  renderer.setSize(size, size, false);
+  camera.aspect = 1;
+  camera.updateProjectionMatrix();
+}
+const ro = new ResizeObserver(resize);
+ro.observe($boardWrap);
+window.addEventListener('orientationchange', resize);
+
+/* ============================================================
+   12. 输入：键盘 + 滑动手势
+   ============================================================ */
 window.addEventListener('keydown', e => {
   const target = e.target;
   if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
-
   const k = e.key.toLowerCase();
-  if (k === 'z' && (e.ctrlKey || e.metaKey)) {
-    e.preventDefault();
-    undo();
-    return;
-  }
+  if (k === 'z' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); undo(); return; }
   let dir = -1;
   if (k === 'arrowleft' || k === 'a') dir = 0;
   else if (k === 'arrowup' || k === 'w') dir = 1;
@@ -968,27 +1352,20 @@ window.addEventListener('keydown', e => {
 
 let touchStart = null;
 let touchId = null;
-
-$boardWrap.addEventListener('touchstart', e => {
-  // 已经有手指在按 → 多指干扰，全部作废
-  if (touchStart !== null) {
-    touchStart = null;
-    touchId = null;
-    return;
-  }
+$canvas.addEventListener('touchstart', e => {
+  if (touchStart !== null) { touchStart = null; touchId = null; return; }
   if (e.touches.length !== 1) return;
   const t = e.touches[0];
   touchStart = { x: t.clientX, y: t.clientY };
   touchId = t.identifier;
 }, { passive: true });
-
-$boardWrap.addEventListener('touchend', e => {
+$canvas.addEventListener('touchend', e => {
   if (touchStart === null) return;
   let t = null;
   for (const ct of e.changedTouches) {
     if (ct.identifier === touchId) { t = ct; break; }
   }
-  if (!t) return; // 不是我们追踪的那根手指
+  if (!t) return;
   const dx = t.clientX - touchStart.x;
   const dy = t.clientY - touchStart.y;
   const adx = Math.abs(dx), ady = Math.abs(dy);
@@ -998,17 +1375,13 @@ $boardWrap.addEventListener('touchend', e => {
   if (adx > ady) move(dx > 0 ? 2 : 0);
   else move(dy > 0 ? 3 : 1);
 });
+$canvas.addEventListener('touchcancel', () => { touchStart = null; touchId = null; });
 
-$boardWrap.addEventListener('touchcancel', () => {
-  touchStart = null;
-  touchId = null;
-});
-
+/* 按钮 */
 document.getElementById('new-game').addEventListener('click', reset);
 $overlayBtn.addEventListener('click', reset);
 $overlayContinue.addEventListener('click', () => {
   hideOverlay();
-  // 若胜利时棋盘恰好填满，关闭 win overlay 后立刻提示 game over
   if (isGameOver()) {
     over = true;
     showOverlay('呜～合不动了', `最终得分 ${score}`, { allowContinue: false });
@@ -1017,14 +1390,44 @@ $overlayContinue.addEventListener('click', () => {
 $undo.addEventListener('click', undo);
 
 window.addEventListener('error', e => {
-  console.error('[2048] runtime error', e.error || e.message);
+  console.error('[2048-3D] runtime error', e.error || e.message);
 });
 
-/* ------------------- 启动 ------------------- */
-function init() {
-  buildGrid();
+/* ============================================================
+   13. 启动
+   ============================================================ */
+async function preloadTierAssets() {
+  await Promise.all(TIERS.map(async t => {
+    t.texture = await makeTierTexture(t);
+    t.materials = makeTierMaterials(t);
+  }));
+}
+
+async function init() {
   buildLegend();
   $best.textContent = best;
+  $loadingIcon.style.backgroundImage = `url(${TIERS[0].url})`;
+
+  // Legend 默认状态：第一次访问 → 展开 3 秒后收起；老用户 → 用记住的偏好
+  const savedLegendPref = safeGet(LEGEND_KEY);
+  if (savedLegendPref === null) {
+    setLegendCollapsed(false, false);
+    setTimeout(() => setLegendCollapsed(true, true), 3000);
+  } else {
+    setLegendCollapsed(savedLegendPref === '1', false);
+  }
+
+  resize();
+
+  try {
+    await preloadTierAssets();
+  } catch (err) {
+    console.error('[2048-3D] failed to build textures', err);
+    $loading.innerHTML = '<div>贴图加载失败</div>';
+    return;
+  }
+
+  $loading.classList.add('hide');
 
   const saved = loadState();
   if (saved && isValidState(saved)) {
@@ -1047,6 +1450,9 @@ function init() {
   } else {
     reset();
   }
+
+  lastTime = performance.now();
+  tick();
 }
 
 init();
