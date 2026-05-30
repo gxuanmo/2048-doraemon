@@ -1,0 +1,7 @@
+# Claude Code 临时文件
+.claude/checkup-state.json
+.claude/checkup-reports/
+
+# 系统文件
+Thumbs.db
+.DS_Store

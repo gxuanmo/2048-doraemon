@@ -639,17 +639,21 @@ function makeTierTexture(tier) {
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => {
-      // 贴图只画角色（名字 + 数值由 DOM 叠层负责，永远清晰）
-      const drawSize = TEX_SIZE * 0.82;
-      const d = (TEX_SIZE - drawSize) / 2;
-      ctx.drawImage(img, d, d, drawSize, drawSize);
+      try {
+        const drawSize = TEX_SIZE * 0.82;
+        const d = (TEX_SIZE - drawSize) / 2;
+        ctx.drawImage(img, d, d, drawSize, drawSize);
 
-      URL.revokeObjectURL(url);
-      const tex = new THREE.CanvasTexture(canvas);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 4;
-      tex.needsUpdate = true;
-      resolve(tex);
+        URL.revokeObjectURL(url);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 4;
+        tex.needsUpdate = true;
+        resolve(tex);
+      } catch (err) {
+        URL.revokeObjectURL(url);
+        reject(err);
+      }
     };
     img.onerror = (e) => {
       URL.revokeObjectURL(url);
@@ -681,6 +685,15 @@ function makeTierMaterials(tier) {
    ============================================================ */
 const BEST_KEY = 'best-2048-doraemon';
 const STATE_KEY = 'state-2048-doraemon-3d';
+const OLD_STATE_KEY = 'state-2048-doraemon';
+/* 迁移 2D 版存档：旧 key 有数据且新 key 为空时自动迁移 */
+function migrateState() {
+  if (safeGet(STATE_KEY)) return;
+  const old = safeGet(OLD_STATE_KEY);
+  if (old) {
+    try { safeSet(STATE_KEY, old); safeSet(OLD_STATE_KEY, ''); } catch {}
+  }
+}
 function safeGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
 function safeSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 
@@ -746,10 +759,13 @@ function isValidState(s) {
     for (const t of row) {
       if (t === null) continue;
       if (!t || typeof t.val !== 'number' || !TIER_BY_VAL.has(t.val)) return false;
-      if (typeof t.id !== 'number' || typeof t.r !== 'number' || typeof t.c !== 'number') return false;
+      if (!Number.isFinite(t.id) || !Number.isFinite(t.r) || !Number.isFinite(t.c)) return false;
+      if (!Number.isInteger(t.r) || t.r < 0 || t.r >= SIZE) return false;
+      if (!Number.isInteger(t.c) || t.c < 0 || t.c >= SIZE) return false;
     }
   }
-  return typeof s.score === 'number' && typeof s.nextTileId === 'number';
+  return Number.isFinite(s.score) && s.score >= 0
+      && Number.isInteger(s.nextTileId) && s.nextTileId >= 1;
 }
 
 function saveState() {
@@ -853,6 +869,11 @@ function move(dir) {
     }
     for (const { merger, sources } of lineMergers) {
       for (const src of sources) {
+        // 源 tile 已在合并目标位置 → 立即清理，不创建 ghost 避免与 merger mesh 重叠
+        if (src.r === merger.r && src.c === merger.c) {
+          removeTileMesh(src.id);
+          continue;
+        }
         src.targetR = merger.r;
         src.targetC = merger.c;
         newGhosts.push(src);
@@ -867,12 +888,14 @@ function move(dir) {
     render();
     saveState();
 
+    // 闭包捕获当前批次的 pendingGhosts 引用，避免被后续 move() 替换后搜索错位
+    const batchRef = pendingGhosts;
     setTimeout(() => {
       for (const g of newGhosts) {
-        const idx = pendingGhosts.indexOf(g);
+        const idx = batchRef.indexOf(g);
         if (idx === -1) continue;
         removeTileMesh(g.id);
-        pendingGhosts.splice(idx, 1);
+        batchRef.splice(idx, 1);
       }
     }, ANIM_MS);
 
@@ -970,11 +993,16 @@ function updateButtons() { $undo.disabled = history.length === 0; }
 /* ---------- legend 折叠（首次自动展开 3s 后收起） ---------- */
 const LEGEND_KEY = 'legend-collapsed-2048-doraemon-3d';
 let legendCollapsed = false;
+let legendAutoTimer = null;
 function setLegendCollapsed(collapsed, persist) {
   legendCollapsed = !!collapsed;
   $legend.classList.toggle('collapsed', legendCollapsed);
   $legendToggle.setAttribute('aria-expanded', legendCollapsed ? 'false' : 'true');
-  if (persist) safeSet(LEGEND_KEY, legendCollapsed ? '1' : '0');
+  if (persist) {
+    // 用户手动操作 → 取消自动收起 timer，避免覆盖用户选择
+    if (legendAutoTimer) { clearTimeout(legendAutoTimer); legendAutoTimer = null; }
+    safeSet(LEGEND_KEY, legendCollapsed ? '1' : '0');
+  }
 }
 $legendToggle.addEventListener('click', () => setLegendCollapsed(!legendCollapsed, true));
 
@@ -1132,13 +1160,7 @@ function spawnMergeFlash(worldX, worldZ) {
   const p = projectToScreen(_v3a, w, h);
   const el = document.createElement('div');
   el.className = 'merge-flash';
-  el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
-  el.style.left = '0';
-  el.style.top = '0';
-  // 用 transform 顶到坐标，CSS animation 内部再加 translate(-50%,-50%) 居中
-  el.style.transformOrigin = '0 0';
-  // 直接定位：left/top 设为投影坐标，去掉 transform 让 CSS keyframe 接管
-  el.style.transform = '';
+  // left/top 定位到投影坐标，CSS keyframe 内 translate(-50%,-50%) 居中
   el.style.left = p.x.toFixed(1) + 'px';
   el.style.top = p.y.toFixed(1) + 'px';
   $valueOverlay.appendChild(el);
@@ -1261,7 +1283,11 @@ function render() {
    ============================================================ */
 const SPAWN_DUR = 0.28;
 const MERGE_DUR = 0.30;
-const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduceMotionMql = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+let reduceMotion = reduceMotionMql ? reduceMotionMql.matches : false;
+if (reduceMotionMql) {
+  reduceMotionMql.addEventListener('change', e => { reduceMotion = e.matches; });
+}
 
 function easeOutBack(t) {
   const c = 1.70158;
@@ -1272,11 +1298,14 @@ let lastTime = performance.now();
 function tick() {
   requestAnimationFrame(tick);
   const now = performance.now();
-  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  const rawDt = (now - lastTime) / 1000;
+  // 标签页切后台再回来时 dt 会很大，跳过动画瞬间到位
+  const skipAnim = rawDt > 0.2;
+  const dt = Math.min(0.05, rawDt);
   lastTime = now;
 
-  // 位置 lerp（指数趋近）
-  const k = reduceMotion ? 1 : 1 - Math.pow(0.001, dt); // 1s 内逼近 99.9%
+  // 位置 lerp（指数趋近）；标签页恢复时 skipAnim 直接到位
+  const k = (reduceMotion || skipAnim) ? 1 : 1 - Math.pow(0.001, dt);
   for (const entry of tileMeshes.values()) {
     if (entry.targetX !== undefined) {
       entry.mesh.position.x += (entry.targetX - entry.mesh.position.x) * k;
@@ -1289,11 +1318,10 @@ function tick() {
     // 生成动画：缩放 + 从空中掉落
     if (entry.anim.spawnT >= 0) {
       entry.anim.spawnT += dt;
-      const tt = Math.min(1, entry.anim.spawnT / SPAWN_DUR);
+      const tt = skipAnim ? 1 : Math.min(1, entry.anim.spawnT / SPAWN_DUR);
       const e = reduceMotion ? 1 : easeOutBack(tt);
       entry.mesh.scale.setScalar(0.4 + (1 - 0.4) * e);
       if (!reduceMotion) {
-        // 从 y+0.7 掉到静止 y，配合 easeOutBack 落地有微弹
         entry.mesh.position.y = TILE_Y_REST + 0.7 * (1 - e);
       }
       if (tt >= 1) {
@@ -1306,7 +1334,7 @@ function tick() {
     // 合并动画（不与 spawn 冲突）
     if (entry.anim.mergeT >= 0 && entry.anim.spawnT < 0) {
       entry.anim.mergeT += dt;
-      const tt = Math.min(1, entry.anim.mergeT / MERGE_DUR);
+      const tt = skipAnim ? 1 : Math.min(1, entry.anim.mergeT / MERGE_DUR);
       const bump = reduceMotion ? 0 : Math.sin(tt * Math.PI) * 0.18;
       entry.mesh.scale.setScalar(1 + bump);
       if (tt >= 1) {
@@ -1340,6 +1368,8 @@ window.addEventListener('orientationchange', resize);
 window.addEventListener('keydown', e => {
   const target = e.target;
   if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+  // overlay 显示时拦截方向键，防止在弹窗背后不可见地操作棋盘
+  if ($overlay.classList.contains('show')) return;
   const k = e.key.toLowerCase();
   if (k === 'z' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); undo(); return; }
   let dir = -1;
@@ -1404,6 +1434,7 @@ async function preloadTierAssets() {
 }
 
 async function init() {
+  migrateState();
   buildLegend();
   $best.textContent = best;
   $loadingIcon.style.backgroundImage = `url(${TIERS[0].url})`;
@@ -1412,7 +1443,7 @@ async function init() {
   const savedLegendPref = safeGet(LEGEND_KEY);
   if (savedLegendPref === null) {
     setLegendCollapsed(false, false);
-    setTimeout(() => setLegendCollapsed(true, true), 3000);
+    legendAutoTimer = setTimeout(() => { setLegendCollapsed(true, true); legendAutoTimer = null; }, 3000);
   } else {
     setLegendCollapsed(savedLegendPref === '1', false);
   }
